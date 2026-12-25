@@ -1,6 +1,7 @@
 BIN     := veto
 CMD     := ./cmd/veto
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+LINT_VERSION := v2.14.0
 LDFLAGS := -ldflags "-X main.version=$(VERSION)"
 
 .PHONY: build install test lint clean release release-check benchmark agent-skill-check
@@ -22,6 +23,8 @@ agent-skill-check:
 
 lint:
 	go vet ./...
+	@golangci-lint version 2>/dev/null | grep -qF "$(LINT_VERSION:v%=%)" || { echo "golangci-lint $(LINT_VERSION) is required: https://golangci-lint.run/docs/welcome/install/" >&2; exit 1; }
+	golangci-lint run --new-from-merge-base=origin/main ./...
 
 clean:
 	rm -f $(BIN)
