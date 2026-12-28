@@ -90,6 +90,13 @@ function extractAcceptanceCriteria(body) {
     .filter(Boolean);
 }
 
+function untilNextSection(text) {
+  // A `# comment` inside a fence or an HTML comment is not the next section. Blanking keeps the offsets.
+  const fenceOrComment = /<!--[\s\S]*?-->|^[ \t]*(([`~])\2{2,})[^`\n]*\n[\s\S]*?(?:^[ \t]*\1\2*[ \t]*$|(?![\s\S]))/gm;
+  const heading = /^#{1,6}\s/m.exec(text.replace(fenceOrComment, (match) => ' '.repeat(match.length)));
+  return heading ? text.slice(0, heading.index) : text;
+}
+
 function validateAcceptanceEvidence(criteria, pullRequestBody) {
   const body = String(pullRequestBody || '');
   if (!/^#{1,6}\s+acceptance criteria evidence\s*$/im.test(body)) return { valid: false, missing: criteria };
@@ -99,7 +106,7 @@ function validateAcceptanceEvidence(criteria, pullRequestBody) {
     if (!heading) return true;
     const start = heading.index + heading[0].length;
     const nextHeading = headings.find((match) => match.index > heading.index);
-    const block = body.slice(start, nextHeading ? nextHeading.index : body.length);
+    const block = untilNextSection(body.slice(start, nextHeading ? nextHeading.index : body.length));
     const evidence = /^\s*evidence:\s*(.+?)\s*$/im.exec(block);
     return !evidence || !evidence[1].trim() || /^<!--/.test(evidence[1].trim());
   });

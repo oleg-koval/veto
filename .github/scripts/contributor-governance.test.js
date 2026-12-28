@@ -207,6 +207,40 @@ test('requires acceptance criteria and non-empty mapped evidence', () => {
   assert.deepEqual(governance.validateAcceptanceEvidence(criteria, missingFirst).missing, ['Tests pass']);
 });
 
+test('does not read the section after an empty evidence line as evidence', () => {
+  const body = (evidence, after) => `## Acceptance criteria evidence\n### Criterion: Tests pass\n${evidence}\n\n${after}`;
+  for (const after of ['## Notes\nReady for review.', '# Notes\nReady for review.', '#### Notes\nReady for review.']) {
+    assert.deepEqual(governance.validateAcceptanceEvidence(['Tests pass'], body('Evidence:', after)).missing, ['Tests pass']);
+    assert.deepEqual(governance.validateAcceptanceEvidence(['Tests pass'], body('Evidence:', after).replace(/\n/g, '\r\n')).missing, ['Tests pass']);
+    assert.equal(governance.validateAcceptanceEvidence(['Tests pass'], body('Evidence: go test ./...', after)).valid, true);
+  }
+});
+
+test('accepts evidence in a fenced block that contains # comments', () => {
+  const evidence = '```sh\n# run the suite\ngo test ./...\n```';
+  const before = `## Acceptance criteria evidence\n### Criterion: Tests pass\n${evidence}\nEvidence: output above\n\n## Notes`;
+  const after = `## Acceptance criteria evidence\n### Criterion: Tests pass\nEvidence:\n\n${evidence}\n\n## Notes`;
+  assert.equal(governance.validateAcceptanceEvidence(['Tests pass'], before).valid, true);
+  assert.equal(governance.validateAcceptanceEvidence(['Tests pass'], after).valid, true);
+});
+
+test('ignores # lines inside any fence or HTML comment when finding the next section', () => {
+  const blocks = [
+    '~~~sh\n# run the suite\ngo test ./...\n~~~',
+    '````md\n```\n# run the suite\n````',
+    '```sh\n~~~\n# run the suite\n```',
+    '<!--\n# explanatory comment\n-->',
+  ];
+  const body = (block, evidence) => `## Acceptance criteria evidence\n### Criterion: Tests pass\n${block}\n${evidence}\n\n## Notes\nReady for review.`;
+  for (const block of blocks) {
+    for (const newline of ['\n', '\r\n']) {
+      const missing = (evidence) => governance.validateAcceptanceEvidence(['Tests pass'], body(block, evidence).replace(/\n/g, newline)).missing;
+      assert.deepEqual(missing('Evidence: output above'), [], block);
+      assert.deepEqual(missing('Evidence:'), ['Tests pass'], block);
+    }
+  }
+});
+
 test('fails closed when reputation lookup is unavailable', async () => {
   const github = {
     rest: {

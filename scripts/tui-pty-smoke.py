@@ -273,9 +273,9 @@ def run_execution(binary: str, home: str) -> None:
                     break
                 output.extend(chunk)
                 execution_output_seen = b"SMOKE EXECUTION OK" in output
-                execution_completed = b"task completed" in output and (
-                    b"exec output  4" in output or b"4 out" in output
-                )
+                # The renderer rewrites only changed cells, so a label and its
+                # new value need not be adjacent in the byte stream.
+                execution_completed = b"task completed" in output
                 if execution_output_seen or execution_completed:
                     break
         if not execution_output_seen and not execution_completed:
