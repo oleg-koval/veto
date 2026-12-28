@@ -91,9 +91,9 @@ function extractAcceptanceCriteria(body) {
 }
 
 function untilNextSection(text) {
-  // A `# comment` inside a fenced command is evidence, not the next section.
-  const heading = [...text.matchAll(/^#{1,6}\s/gm)]
-    .find((match) => [...text.slice(0, match.index).matchAll(/^[ \t]*```/gm)].length % 2 === 0);
+  // A `# comment` inside a fence or an HTML comment is not the next section. Blanking keeps the offsets.
+  const fenceOrComment = /<!--[\s\S]*?-->|^[ \t]*(([`~])\2{2,})[^`\n]*\n[\s\S]*?(?:^[ \t]*\1\2*[ \t]*$|(?![\s\S]))/gm;
+  const heading = /^#{1,6}\s/m.exec(text.replace(fenceOrComment, (match) => ' '.repeat(match.length)));
   return heading ? text.slice(0, heading.index) : text;
 }
 

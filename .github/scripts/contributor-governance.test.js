@@ -224,6 +224,23 @@ test('accepts evidence in a fenced block that contains # comments', () => {
   assert.equal(governance.validateAcceptanceEvidence(['Tests pass'], after).valid, true);
 });
 
+test('ignores # lines inside any fence or HTML comment when finding the next section', () => {
+  const blocks = [
+    '~~~sh\n# run the suite\ngo test ./...\n~~~',
+    '````md\n```\n# run the suite\n````',
+    '```sh\n~~~\n# run the suite\n```',
+    '<!--\n# explanatory comment\n-->',
+  ];
+  const body = (block, evidence) => `## Acceptance criteria evidence\n### Criterion: Tests pass\n${block}\n${evidence}\n\n## Notes\nReady for review.`;
+  for (const block of blocks) {
+    for (const newline of ['\n', '\r\n']) {
+      const missing = (evidence) => governance.validateAcceptanceEvidence(['Tests pass'], body(block, evidence).replace(/\n/g, newline)).missing;
+      assert.deepEqual(missing('Evidence: output above'), [], block);
+      assert.deepEqual(missing('Evidence:'), ['Tests pass'], block);
+    }
+  }
+});
+
 test('fails closed when reputation lookup is unavailable', async () => {
   const github = {
     rest: {
