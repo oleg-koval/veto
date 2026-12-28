@@ -90,6 +90,13 @@ function extractAcceptanceCriteria(body) {
     .filter(Boolean);
 }
 
+function untilNextSection(text) {
+  // A `# comment` inside a fenced command is evidence, not the next section.
+  const heading = [...text.matchAll(/^#{1,6}\s/gm)]
+    .find((match) => [...text.slice(0, match.index).matchAll(/^[ \t]*```/gm)].length % 2 === 0);
+  return heading ? text.slice(0, heading.index) : text;
+}
+
 function validateAcceptanceEvidence(criteria, pullRequestBody) {
   const body = String(pullRequestBody || '');
   if (!/^#{1,6}\s+acceptance criteria evidence\s*$/im.test(body)) return { valid: false, missing: criteria };
@@ -99,7 +106,7 @@ function validateAcceptanceEvidence(criteria, pullRequestBody) {
     if (!heading) return true;
     const start = heading.index + heading[0].length;
     const nextHeading = headings.find((match) => match.index > heading.index);
-    const block = body.slice(start, nextHeading ? nextHeading.index : body.length);
+    const block = untilNextSection(body.slice(start, nextHeading ? nextHeading.index : body.length));
     const evidence = /^\s*evidence:\s*(.+?)\s*$/im.exec(block);
     return !evidence || !evidence[1].trim() || /^<!--/.test(evidence[1].trim());
   });
