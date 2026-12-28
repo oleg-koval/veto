@@ -3,6 +3,13 @@
 Notable user-facing changes are documented here. Veto follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.2](https://github.com/oleg-koval/veto/compare/v0.17.1...v0.17.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ci:** reject empty evidence in contributor governance ([#148](https://github.com/oleg-koval/veto/issues/148)) ([cc12a24](https://github.com/oleg-koval/veto/commit/cc12a24ded27e9243c56e2faaade0f0fb651d96a))
+
 ## [0.17.1](https://github.com/oleg-koval/veto/compare/v0.17.0...v0.17.1) (2026-09-28)
 
 
