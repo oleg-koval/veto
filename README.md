@@ -530,6 +530,31 @@ points agents to the skill. Within this checkout, agents with project-skill
 discovery can select it automatically or invoke it explicitly as
 `$veto-routing`.
 
+To use the skill in another repository, install it with the skills CLI:
+
+```bash
+npx skills add oleg-koval/veto --skill veto-routing
+```
+
+### Skill install telemetry
+
+`npx skills add` runs the [skills CLI](https://github.com/vercel-labs/skills), which sends
+anonymous install telemetry to [skills.sh](https://skills.sh) to rank skills on its leaderboard. An install event contains the
+repository name, skill names and file paths, target agents, the agent running the CLI if detected,
+global or project scope, CLI version, whether it ran in CI, and any JSON you pass with `--metadata`.
+
+To opt out, set `DISABLE_TELEMETRY=1` when you install:
+
+```sh
+DISABLE_TELEMETRY=1 npx skills add oleg-koval/veto --skill veto-routing
+```
+
+`DO_NOT_TRACK=1` works too. To opt out of every install, set either variable in each environment
+that runs installs. A shell profile covers your interactive shells, but not CI jobs. Either variable
+also skips the CLI's security audit lookup, unless you pass `--audit`.
+
+This covers only installing the agent skill, not the `veto` binary.
+
 ### OpenCode
 
 Runtime connection (`veto opencode ...`) and agent-side skill discovery are
