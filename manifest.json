@@ -1,0 +1,18 @@
+{
+  "before": "7e414898829fe8bb9f1447ae17871d32603e5624",
+  "after": "e39ac536ca98fa6ab36e0cee1be36a2e81caf000",
+  "parts": [
+    {
+      "name": "Command center 120x36",
+      "desktop_before": "120-before.png",
+      "desktop_after": "120-after.png",
+      "mobile_applicable": false
+    },
+    {
+      "name": "Command center 80x24",
+      "desktop_before": "80-before.png",
+      "desktop_after": "80-after.png",
+      "mobile_applicable": false
+    }
+  ]
+}
