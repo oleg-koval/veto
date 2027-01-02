@@ -1893,7 +1893,7 @@ func TestModelClosesActionContextAfterCompletion(t *testing.T) {
 }
 
 func TestHomeFitsAndGuidesFirstConnection(t *testing.T) {
-	for _, size := range []tea.WindowSizeMsg{{Width: 80, Height: 24}, {Width: 120, Height: 36}} {
+	for _, size := range []tea.WindowSizeMsg{{Width: 67, Height: 36}, {Width: 80, Height: 24}, {Width: 96, Height: 36}, {Width: 120, Height: 36}} {
 		m := NewModel(controlplane.DefaultCatalog(), Options{NoColor: true})
 		m.snapshot.Providers = []controlplane.ProviderSnapshot{{Name: "openai"}}
 		m.Update(size)
