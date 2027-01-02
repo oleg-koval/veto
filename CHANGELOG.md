@@ -3,6 +3,13 @@
 Notable user-facing changes are documented here. Veto follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0](https://github.com/oleg-koval/veto/compare/v0.17.2...v0.18.0) (2027-01-02)
+
+
+### Features
+
+* **tui:** refresh the command center and guide first connection ([#151](https://github.com/oleg-koval/veto/issues/151)) ([3fbf6fc](https://github.com/oleg-koval/veto/commit/3fbf6fc081ebb48c18abd9779a16f915fefb2a5d))
+
 ## [0.17.2](https://github.com/oleg-koval/veto/compare/v0.17.1...v0.17.2) (2026-12-28)
 
 
