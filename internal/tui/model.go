@@ -3902,7 +3902,7 @@ func (m *Model) renderInspector(width int) string {
 	if m.isHome() && !m.running && routeName == "" && confidence == "" &&
 		monitor.ActiveSessions == 0 && monitor.ActiveTools == 0 && monitor.PendingApprovals == 0 &&
 		monitor.Artifacts == 0 && !monitor.TokensKnown && !monitor.CostKnown && !monitor.LatencyKnown {
-		b.WriteString(fmt.Sprintf("%d/%d providers connected\n\n", connectedProviders, len(m.snapshot.Providers)))
+		fmt.Fprintf(&b, "%d/%d providers connected\n\n", connectedProviders, len(m.snapshot.Providers))
 		b.WriteString(headerStyle.Render("QUICK KEYS") + "\n")
 		b.WriteString(titleStyle.Render("Ctrl+R") + "  Route only\n")
 		b.WriteString(titleStyle.Render("Ctrl+H") + "  Check health\n")
