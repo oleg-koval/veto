@@ -5,6 +5,8 @@ interactive terminal) over the existing Runner and Router.
 
 Implemented:
 
+- command center with first-run provider setup (`Ctrl+F` then `a`), compact
+  mission examples and shortcuts in place of empty usage metrics;
 - responsive Bubble Tea shell with statusline, palette, help, mouse/keyboard
   navigation, no-color, reduced motion, an explicit `--screen-reader`
   text-only mode on a stable alternate-screen frame, loading, cancellation,
