@@ -1904,6 +1904,8 @@ func (m *Model) pageInstruction() string {
 	}
 }
 
+const homeColumnsMinWidth = 68
+
 func (m *Model) renderHome(width int) string {
 	var b strings.Builder
 	viewportHeight := m.height
@@ -1913,7 +1915,7 @@ func (m *Model) renderHome(width int) string {
 	compact := viewportHeight < 30
 	b.WriteString(m.renderAppHeader(width))
 	b.WriteString("\n\n")
-	b.WriteString(m.renderMissionInput(width, compact))
+	b.WriteString(m.renderMissionInput(width, compact || width < homeColumnsMinWidth))
 	b.WriteString("\n\n")
 	b.WriteString(headerStyle.Render("ROUTING DECISION"))
 	b.WriteString("\n")
@@ -2098,8 +2100,12 @@ func renderCompactTabs(active string) string {
 func (m *Model) renderMissionInput(width int, compact bool) string {
 	contentWidth := max(20, width-6)
 	input := selectedStyle.Width(contentWidth).Render("›  Start typing your objective…")
-	metadata := renderMissionOptions("medium", "auto", "auto", "optional")
-	lines := []string{headerStyle.Render("NEW MISSION") + "  " + titleStyle.Render("What should Veto accomplish?"), input, metadata, mutedStyle.Render("Enter compose   ·   Ctrl+R route only   ·   Ctrl+K all COMMANDS")}
+	metadata := renderMissionOptions("medium", "auto", "auto", "optional", width < homeColumnsMinWidth)
+	hints := "Enter compose   ·   Ctrl+R route only   ·   Ctrl+K all COMMANDS"
+	if width < homeColumnsMinWidth {
+		hints = "Enter compose · Ctrl+R route · Ctrl+K COMMANDS"
+	}
+	lines := []string{headerStyle.Render("NEW MISSION") + "  " + titleStyle.Render("What should Veto accomplish?"), input, metadata, mutedStyle.Render(hints)}
 	if !compact {
 		lines = append([]string{headerStyle.Render("NEW MISSION"), titleStyle.Render("What should Veto accomplish?")}, lines[1:]...)
 	}
@@ -2112,8 +2118,8 @@ func (m *Model) renderMissionInput(width int, compact bool) string {
 }
 
 func (m *Model) renderHomePanels(width int) string {
-	if width < 68 {
-		return m.renderSuggestions(width)
+	if width < homeColumnsMinWidth {
+		return titleStyle.Render(m.fleetHint()) + "\n" + m.renderSuggestions(width)
 	}
 	gap := 2
 	leftWidth := (width - gap) * 3 / 5
@@ -2205,6 +2211,7 @@ func (m *Model) renderComposer(width int) string {
 				valueOrDefault(m.composerValues["max-cost"], "auto"),
 				valueOrDefault(m.composerValues["required-tools"], "auto"),
 				valueOrDefault(m.composerValues["criteria"], "optional"),
+				false,
 			),
 		)
 	}
@@ -2241,13 +2248,18 @@ func (m *Model) renderComposer(width int) string {
 	return heroPanelStyle.Width(max(20, width-6)).Render(strings.Join(lines, "\n"))
 }
 
-func renderMissionOptions(risk, budget, tools, criteria string) string {
-	return strings.Join([]string{
+func renderMissionOptions(risk, budget, tools, criteria string, split bool) string {
+	options := []string{
 		renderOptionValue("Risk", risk),
 		renderOptionValue("Budget", budget),
 		renderOptionValue("Tools", tools),
 		renderOptionValue("Criteria", criteria),
-	}, mutedStyle.Render("  ·  "))
+	}
+	sep := mutedStyle.Render("  ·  ")
+	if split {
+		return strings.Join(options[:2], sep) + "\n" + strings.Join(options[2:], sep)
+	}
+	return strings.Join(options, sep)
 }
 
 func renderOptionValue(label, value string) string {
