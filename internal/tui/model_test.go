@@ -1891,3 +1891,24 @@ func TestModelClosesActionContextAfterCompletion(t *testing.T) {
 		t.Fatalf("completion lifecycle = cancelled:%v cancel:%v running:%v", cancelled, model.cancelRun != nil, model.running)
 	}
 }
+
+func TestHomeFitsAndGuidesFirstConnection(t *testing.T) {
+	for _, size := range []tea.WindowSizeMsg{{Width: 80, Height: 24}, {Width: 120, Height: 36}} {
+		m := NewModel(controlplane.DefaultCatalog(), Options{NoColor: true})
+		m.snapshot.Providers = []controlplane.ProviderSnapshot{{Name: "openai"}}
+		m.Update(size)
+		view := m.View().Content
+		if strings.Contains(view, "… more below") || strings.Contains(view, "exec gross") || !strings.Contains(view, "Ctrl+F then a") || !strings.Contains(view, "Criteria [optional]") {
+			t.Fatalf("unexpected first launch at %v:\n%s", size, view)
+		}
+		if size.Width == 120 && !strings.Contains(view, "0 harnesses") {
+			t.Fatal("missing harness count")
+		}
+		m.snapshot.Providers[0].Configured = true
+		m.snapshot.Monitor.CostKnown = true
+		view = m.View().Content
+		if strings.Contains(view, "Ctrl+F then a") || size.Width == 120 && !strings.Contains(view, "$0.0000") {
+			t.Fatalf("connected home at %v:\n%s", size, view)
+		}
+	}
+}

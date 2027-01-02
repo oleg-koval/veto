@@ -1922,10 +1922,10 @@ func (m *Model) renderHome(width int) string {
 		models, harnesses := m.fleetEntityCounts()
 		fleet := fmt.Sprintf("%d providers / %d models", len(m.snapshot.Providers), models)
 		if harnesses > 0 {
-			fleet += fmt.Sprintf(" / %d harness%s", harnesses, pluralSuffix(harnesses))
+			fleet += " / " + harnessCount(harnesses)
 		}
 		b.WriteString("\n\n")
-		b.WriteString(panelStyle.Width(max(20, width-4)).Render(fmt.Sprintf("Fleet  %s   ·   Ctrl+K opens all %d COMMANDS", fleet, len(m.catalog.Commands()))))
+		b.WriteString(workspacePanelStyle.Width(width).Render(headerStyle.Render("FLEET  ") + fleet + "   ·   " + titleStyle.Render(m.fleetHint())))
 		return lipgloss.NewStyle().Width(width).Render(b.String())
 	}
 	b.WriteString("\n\n")
@@ -2096,10 +2096,10 @@ func renderCompactTabs(active string) string {
 }
 
 func (m *Model) renderMissionInput(width int, compact bool) string {
-	contentWidth := max(20, width-8)
-	input := selectedStyle.Width(contentWidth).Render("›  Describe a task — start typing anywhere")
+	contentWidth := max(20, width-6)
+	input := selectedStyle.Width(contentWidth).Render("›  Start typing your objective…")
 	metadata := renderMissionOptions("medium", "auto", "auto", "optional")
-	lines := []string{headerStyle.Render("NEW MISSION") + "  " + titleStyle.Render("What should Veto accomplish?"), input, metadata, mutedStyle.Render("Enter compose   ·   Ctrl+R route only   ·   Ctrl+K all commands")}
+	lines := []string{headerStyle.Render("NEW MISSION") + "  " + titleStyle.Render("What should Veto accomplish?"), input, metadata, mutedStyle.Render("Enter compose   ·   Ctrl+R route only   ·   Ctrl+K all COMMANDS")}
 	if !compact {
 		lines = append([]string{headerStyle.Render("NEW MISSION"), titleStyle.Render("What should Veto accomplish?")}, lines[1:]...)
 	}
@@ -2108,7 +2108,7 @@ func (m *Model) renderMissionInput(width int, compact bool) string {
 	if compact {
 		style = style.Padding(0, 2)
 	}
-	return style.Width(max(20, width-6)).Render(content)
+	return style.Width(width).Render(content)
 }
 
 func (m *Model) renderHomePanels(width int) string {
@@ -2129,36 +2129,40 @@ func (m *Model) renderHomePanels(width int) string {
 func (m *Model) renderSuggestions(width int) string {
 	lines := []string{
 		headerStyle.Render("SUGGESTED MISSIONS"),
-		mutedStyle.Render("Start from intent; Veto handles model selection."),
 		"",
-		"1  Review changes for risk",
-		"2  Plan within a budget",
-		"3  Compare models only",
-		"",
-		mutedStyle.Render("Type any objective to begin. Nothing runs until you submit."),
+		titleStyle.Render("Review  ") + "Find risks in my diff",
+		titleStyle.Render("Plan    ") + "Split a feature into steps",
+		titleStyle.Render("Route   ") + "Compare models without running",
 	}
-	return workspacePanelStyle.Width(max(12, width-6)).Render(strings.Join(lines, "\n"))
+	return workspacePanelStyle.Width(width).Render(strings.Join(lines, "\n"))
+}
+
+func (m *Model) fleetHint() string {
+	for _, provider := range m.snapshot.Providers {
+		if provider.Configured {
+			return "Ctrl+F  Browse fleet"
+		}
+	}
+	return "Ctrl+F then a  Add provider"
 }
 
 func (m *Model) renderFleetSummary(width int) string {
-	providers := len(m.snapshot.Providers)
 	models, harnesses := m.fleetEntityCounts()
-	count := fmt.Sprintf("%d providers / %d models", providers, models)
-	if harnesses > 0 {
-		count += fmt.Sprintf(" / %d harness%s", harnesses, pluralSuffix(harnesses))
-	}
 	lines := []string{
 		headerStyle.Render("FLEET AT A GLANCE"),
-		count,
 		"",
-		"policy       cap + cost",
-		"admission    required",
-		"execute      after winner",
-		"review       criteria",
-		"",
-		mutedStyle.Render("Ctrl+F Fleet   ·   Ctrl+H Health"),
+		fmt.Sprintf("%d providers / %d models", len(m.snapshot.Providers), models),
+		harnessCount(harnesses),
+		titleStyle.Render(m.fleetHint()),
 	}
-	return workspacePanelStyle.Width(max(12, width-6)).Render(strings.Join(lines, "\n"))
+	return workspacePanelStyle.Width(width).Render(strings.Join(lines, "\n"))
+}
+
+func harnessCount(n int) string {
+	if n == 1 {
+		return "1 harness"
+	}
+	return fmt.Sprintf("%d harnesses", n)
 }
 
 func (m *Model) fleetEntityCounts() (int, int) {
@@ -3895,6 +3899,18 @@ func (m *Model) renderInspector(width int) string {
 			connectedProviders++
 		}
 	}
+	if m.isHome() && !m.running && routeName == "" && confidence == "" &&
+		monitor.ActiveSessions == 0 && monitor.ActiveTools == 0 && monitor.PendingApprovals == 0 &&
+		monitor.Artifacts == 0 && !monitor.TokensKnown && !monitor.CostKnown && !monitor.LatencyKnown {
+		fmt.Fprintf(&b, "%d/%d providers connected\n\n", connectedProviders, len(m.snapshot.Providers))
+		b.WriteString(headerStyle.Render("QUICK KEYS") + "\n")
+		b.WriteString(titleStyle.Render("Ctrl+R") + "  Route only\n")
+		b.WriteString(titleStyle.Render("Ctrl+H") + "  Check health\n")
+		b.WriteString(titleStyle.Render("Alt+M ") + "  View missions\n")
+		b.WriteString(titleStyle.Render("Ctrl+K") + "  All commands\n\n")
+		b.WriteString(mutedStyle.Render("Usage and cost appear here after a run."))
+		return b.String()
+	}
 	b.WriteString(mutedStyle.Render(fmt.Sprintf("providers    %d/%d connected\nlast model   %s\nlast harness %s\nroute conf   %s\ncapability   %s\nactive runs  %d\nactive tools %d\napprovals    %d\nexec gross   %s\nexec reused  %s\nexec fresh   %s\nexec output  %s\nexec total   %s\nlast cost    %s\nlast time    %s\nartifacts    %d", connectedProviders, len(m.snapshot.Providers), modelName, harness, valueOrDash(confidence), capabilities, monitor.ActiveSessions, monitor.ActiveTools, monitor.PendingApprovals, inputTokens, reusedTokens, freshTokens, outputTokens, totalTokens, cost, latency, monitor.Artifacts)))
 	b.WriteString("\n\n")
 	b.WriteString(mutedStyle.Render("Ctrl+F Fleet · P Providers · Tab views · Enter open · Esc home · Ctrl+K commands"))
@@ -4147,6 +4163,9 @@ func (m *Model) statusLine(width int) string {
 	}
 	if m.running {
 		hints = "Esc cancel  ·  ? help  ·  q quit "
+	}
+	if m.isHome() && !m.running && width < 90 {
+		hints = "Tab views  ·  Ctrl+K commands  ·  ? help "
 	}
 	if width < 64 {
 		hints = "Tab views · Esc home · / commands "

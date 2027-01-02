@@ -50,23 +50,36 @@ def fork_and_exec(binary: str, argv: list[str], env: dict[str, str]) -> tuple[in
     finally:
         os.close(error_read)
     if exec_error:
-        status = wait_for_exit(pid, 1)
+        status = wait_for_exit(pid, master, bytearray(), timeout=1)
         os.close(master)
         raise SystemExit(f"failed to exec {binary}: {exec_error.decode(errors='replace')} (status={status})")
     return pid, master
 
 
-def wait_for_exit(pid: int, timeout: float, drain=None) -> int:
+def drain(master: int, output: bytearray) -> None:
+    while True:
+        ready, _, _ = select.select([master], [], [], 0)
+        if not ready:
+            return
+        try:
+            data = os.read(master, 8192)
+        except OSError:
+            return
+        if not data:
+            return
+        output.extend(data)
+
+
+def wait_for_exit(pid: int, master: int, output: bytearray, timeout: float = 8) -> int:
+    # Keep reading until exit so the child can flush its final terminal frame.
     end = time.monotonic() + timeout
     status = None
     while time.monotonic() < end:
-        if drain is not None:
-            drain()
+        drain(master, output)
         waited, candidate = os.waitpid(pid, os.WNOHANG)
         if waited == pid:
             status = candidate
-            if drain is not None:
-                drain()
+            drain(master, output)
             break
         time.sleep(0.05)
     if status is None:
@@ -79,8 +92,7 @@ def wait_for_exit(pid: int, timeout: float, drain=None) -> int:
             waited, candidate = os.waitpid(pid, os.WNOHANG)
             if waited == pid:
                 status = candidate
-                if drain is not None:
-                    drain()
+                drain(master, output)
                 break
             time.sleep(0.05)
         if status is None:
@@ -89,8 +101,7 @@ def wait_for_exit(pid: int, timeout: float, drain=None) -> int:
             except ProcessLookupError:
                 pass
             _, status = os.waitpid(pid, 0)
-            if drain is not None:
-                drain()
+            drain(master, output)
     return status
 
 
@@ -150,19 +161,6 @@ def run(binary: str, args: list[str], rows: int, columns: int, mouse: bool, secr
             termios.tcsetwinsize(master, (rows, columns))
             output = bytearray()
 
-            def drain() -> None:
-                while True:
-                    ready, _, _ = select.select([master], [], [], 0)
-                    if not ready:
-                        return
-                    try:
-                        data = os.read(master, 8192)
-                    except OSError:
-                        return
-                    if not data:
-                        return
-                    output.extend(data)
-
             deadline = time.monotonic() + 12
             while time.monotonic() < deadline:
                 ready, _, _ = select.select([master], [], [], 0.2)
@@ -171,17 +169,25 @@ def run(binary: str, args: list[str], rows: int, columns: int, mouse: bool, secr
                         output.extend(os.read(master, 8192))
                     except OSError:
                         break
-                if b"VETO" in output and (b"Ready" in output or b"unavailable" in output or b"Error" in output):
+                if b"COMMAND CENTER" in output:
                     break
             time.sleep(0.2)
 
             if secret_probe:
-                # Open the first command's form and type through the provider,
-                # mode, and masked API-key fields, then cancel before submit.
-                os.write(master, b"r")
-                time.sleep(0.15)
-                os.write(master, b"openai\r\rsmoke-secret")
-                time.sleep(0.2)
+                # Fleet → Add provider. Printable home keys start a mission.
+                for keys, marker in [
+                    (b"\x06", b"Add provider."),
+                    (b"a", b"LOGIN"),
+                    (b"\r\r", b"API KEY"),
+                    (b"smoke-secret", "•••".encode()),
+                ]:
+                    os.write(master, keys)
+                    deadline = time.monotonic() + 3
+                    while marker not in output and time.monotonic() < deadline:
+                        if select.select([master], [], [], 0.1)[0]:
+                            drain(master, output)
+                    if marker not in output:
+                        raise SystemExit(f"TUI login probe did not render {marker!r}")
                 # The first escape leaves the focused field; the second
                 # cancels the form. Keep the final quit outside the modal so
                 # the smoke test exercises the normal cleanup path.
@@ -192,7 +198,7 @@ def run(binary: str, args: list[str], rows: int, columns: int, mouse: bool, secr
                 while time.monotonic() < palette_deadline and b"Command palette" not in output:
                     ready, _, _ = select.select([master], [], [], 0.1)
                     if ready:
-                        drain()
+                        drain(master, output)
                 if b"Command palette" not in output:
                     raise SystemExit(f"command palette did not render after '/': output={bytes(output)!r}")
                 os.write(master, b"\x1b")
@@ -207,7 +213,7 @@ def run(binary: str, args: list[str], rows: int, columns: int, mouse: bool, secr
             # valid even if the form cancellation above is still settling.
             os.write(master, b"\x03")
 
-            status = wait_for_exit(pid, 8, drain)
+            status = wait_for_exit(pid, master, output)
             if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
                 raise SystemExit(f"TUI exited unsuccessfully: status={status} output={bytes(output)!r}")
             if b"\x1b[?1049h" not in output or b"\x1b[?1049l" not in output:
@@ -284,7 +290,7 @@ def run_execution(binary: str, home: str) -> None:
             raise SystemExit(f"TUI Run did not render live routing evidence: output={bytes(output)!r}")
         os.write(master, b"\x03")
 
-        status = wait_for_exit(pid, 8)
+        status = wait_for_exit(pid, master, output)
         if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             raise SystemExit(f"TUI Run exited unsuccessfully: status={status} output={bytes(output)!r}")
     finally:
@@ -349,7 +355,7 @@ def run_cancellation(binary: str, home: str) -> None:
             raise SystemExit(f"TUI Run cancellation was not rendered: output={bytes(output)!r}")
         os.write(master, b"\x03")
 
-        status = wait_for_exit(pid, 8)
+        status = wait_for_exit(pid, master, output)
         if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             raise SystemExit(f"TUI cancellation exited unsuccessfully: status={status} output={bytes(output)!r}")
     finally:
@@ -428,7 +434,7 @@ def run_route(binary: str, home: str) -> None:
             raise SystemExit(f"TUI Route did not render completion evidence: output={bytes(output)!r}")
         os.write(master, b"\x03")
 
-        status = wait_for_exit(pid, 8)
+        status = wait_for_exit(pid, master, output)
         if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             raise SystemExit(f"TUI Route exited unsuccessfully: status={status} output={bytes(output)!r}")
     finally:
@@ -445,22 +451,9 @@ def run_resize(binary: str, home: str | None = None) -> None:
 
         output = bytearray()
         try:
-            def drain() -> None:
-                while True:
-                    ready, _, _ = select.select([master], [], [], 0)
-                    if not ready:
-                        return
-                    try:
-                        data = os.read(master, 8192)
-                    except OSError:
-                        return
-                    if not data:
-                        return
-                    output.extend(data)
-
             termios.tcsetwinsize(master, (24, 100))
             deadline = time.monotonic() + 8
-            while time.monotonic() < deadline and b"VETO" not in output:
+            while time.monotonic() < deadline and b"COMMAND CENTER" not in output:
                 ready, _, _ = select.select([master], [], [], 0.2)
                 if ready:
                     try:
@@ -469,13 +462,13 @@ def run_resize(binary: str, home: str | None = None) -> None:
                         break
             termios.tcsetwinsize(master, (12, 40))
             time.sleep(0.3)
-            drain()
+            drain(master, output)
             termios.tcsetwinsize(master, (24, 100))
             time.sleep(0.5)
-            drain()
-            os.write(master, b"q")
+            drain(master, output)
+            os.write(master, b"\x03")
 
-            status = wait_for_exit(pid, 8, drain)
+            status = wait_for_exit(pid, master, output)
             if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
                 raise SystemExit(f"TUI resize exited unsuccessfully: status={status} output={bytes(output)!r}")
         finally:
@@ -566,7 +559,7 @@ def run_plan(binary: str, home: str) -> None:
             raise SystemExit(f"TUI Execute plan did not reach visible Runner output: output={bytes(output)!r}")
         os.write(master, b"\x03")
 
-        status = wait_for_exit(pid, 8)
+        status = wait_for_exit(pid, master, output)
         if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             raise SystemExit(f"TUI Execute plan exited unsuccessfully: status={status} output={bytes(output)!r}")
     finally:
@@ -577,7 +570,8 @@ def main() -> int:
     if len(sys.argv) not in (2, 4) or (len(sys.argv) == 4 and sys.argv[2] != "--execution-home"):
         print(f"usage: {sys.argv[0]} VETO_BINARY [--execution-home HOME]", file=sys.stderr)
         return 2
-    run(sys.argv[1], ["--reduce-motion", "--no-color", "--no-mouse"], 12, 40, False, True)
+    run(sys.argv[1], ["--reduce-motion", "--no-color", "--no-mouse"], 24, 80, False, True)
+    run(sys.argv[1], ["--reduce-motion", "--no-color", "--no-mouse"], 12, 40, False)
     run(sys.argv[1], ["--reduce-motion", "--no-color"], 24, 80, True)
     run(sys.argv[1], [], 24, 80, False, command=[])
     for term in ("xterm-256color", "screen-256color", "vt100", "dumb"):
