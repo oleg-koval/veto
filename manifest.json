@@ -1,0 +1,18 @@
+{
+  "before": "3fbf6fc081ebb48c18abd9779a16f915fefb2a5d",
+  "after": "3892a18da9c08a8b5f2df6ab95292a2d56f861db",
+  "parts": [
+    {
+      "name": "Single column 67x36",
+      "desktop_before": "67-before.png",
+      "desktop_after": "67-after.png",
+      "mobile_applicable": false
+    },
+    {
+      "name": "Single column 96x36",
+      "desktop_before": "96-before.png",
+      "desktop_after": "96-after.png",
+      "mobile_applicable": false
+    }
+  ]
+}
